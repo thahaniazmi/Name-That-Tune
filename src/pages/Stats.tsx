@@ -99,31 +99,37 @@ class Stats extends React.Component<{ t: TFunction }> {
       labels: Object.keys(parsedStats),
       datasets: [
         {
-          label: 'Dataset 1',
+          label: 'Songs',
           data: Object.values(parsedStats),
-          backgroundColor: 'rgba(255, 99, 132, 0.5)',
+          backgroundColor: 'rgba(29, 185, 84, 0.75)',
+          hoverBackgroundColor: 'rgba(29, 185, 84, 0.95)',
+          borderRadius: 4,
+          maxBarThickness: 36,
         },
       ],
     };
 
     const chartOptions: ChartOptions<'bar'> = {
       responsive: true,
+      maintainAspectRatio: true,
+      aspectRatio: 2,
       indexAxis: 'y' as const,
+      layout: {
+        padding: {
+          left: 12,
+          right: 24,
+        },
+      },
       plugins: {
-        // title: {
-        //   display: true,
-        //   text: 'Chart.js Bar Chart',
-        // },
         legend: {
           display: false,
-          position: 'top' as const,
         },
         datalabels: {
           color: '#fff',
           anchor: 'end' as const,
-          align: 'start' as const,
-          offset: 8,
-          clip: true,
+          align: 'end' as const,
+          offset: 4,
+          clip: false,
           formatter: (value) => {
             return t('stats.songWithCount', { count: value });
           },
@@ -131,14 +137,30 @@ class Stats extends React.Component<{ t: TFunction }> {
       },
       scales: {
         x: {
+          beginAtZero: true,
           ticks: {
             precision: 0,
+            color: '#b3b3b3',
+          },
+          grid: {
+            color: 'rgba(255, 255, 255, 0.08)',
+          },
+        },
+        y: {
+          ticks: {
+            color: '#ffffff',
+            font: {
+              size: 13,
+              weight: 'bold',
+            },
+          },
+          grid: {
+            display: false,
           },
         },
       },
-      // animation: false,
       animation: {
-        duration: 1000,
+        duration: 800,
       },
     };
 
@@ -148,16 +170,19 @@ class Stats extends React.Component<{ t: TFunction }> {
       : 1 - (savedStats['-1'] || 0) / totalGames;
 
     return (
-      <>
-        <div className={styles.container}>
+      <div className={styles.container}>
+        <div className={styles.statsCard}>
           <h1 className={styles.title}>{t('title')}</h1>
-          <h2>{t('stats.title')}</h2>
+          <h2 className={styles.statsSubtitle}>{t('stats.title')}</h2>
           {totalGames === 0 ? (
-            <p>{t('stats.noGames')}</p>
+            <p style={{ textAlign: 'center', color: 'var(--spice-subtext)' }}>{t('stats.noGames')}</p>
           ) : (
             <>
-              <p>{t('stats.winPercentage', { percentage: (winPercentage * 100).toFixed(2) })}</p>
-              <table>
+              <p className={styles.statsWinRate}>
+                {t('stats.winPercentage', { percentage: '' }).replace(/:\s*$/, '')}:
+                <span>{(winPercentage * 100).toFixed(1)}%</span>
+              </p>
+              <table className={styles.statsTable}>
                 <thead>
                   <tr>
                     <th>{t('stats.time')}</th>
@@ -170,16 +195,18 @@ class Stats extends React.Component<{ t: TFunction }> {
                     <tr key={key}>
                       <td>{key}</td>
                       <td>{value}</td>
-                      <td>{(value / (totalGames) * 100).toFixed(2)}%</td>
+                      <td>{((value / totalGames) * 100).toFixed(1)}%</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
-              <BarChart options={chartOptions} data={chartData} />
+              <div className={styles.statsChartContainer}>
+                <BarChart options={chartOptions} data={chartData} />
+              </div>
             </>
           )}
         </div>
-      </>
+      </div>
     );
   }
 }

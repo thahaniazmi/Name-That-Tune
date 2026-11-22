@@ -1,33 +1,59 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import styles from '../css/name-that-tune.module.scss';
 import { RoundTrack } from '../round';
+import { generateShareText } from '../share';
 
 /**
- * Shown once a round ends, win or lose. Until this existed the answer only
- * appeared because the guessing body class dropped and Spotify's own now-playing
- * bar came back, so the payoff happened in someone else's UI.
+ * Shown once a round ends, win or lose. Displays song details, artwork,
+ * and allows copying a Wordle/Heardle style emoji scorecard.
  */
 const Reveal = (props: {
   won: boolean;
   attempts: number;
   track: RoundTrack;
+  guesses?: (string | null)[];
+  mode?: 'intro' | 'random';
 }) => {
   const { t } = useTranslation();
+  const [copied, setCopied] = useState(false);
 
   const verdictClasses = [styles.revealVerdict];
   if (!props.won) {
     verdictClasses.push(styles.revealVerdictLost);
   }
 
+  const handleCopyScore = async () => {
+    try {
+      const shareText = generateShareText({
+        won: props.won,
+        guesses: props.guesses ?? [],
+        trackTitle: props.track.title,
+        mode: props.mode ?? 'intro',
+      });
+
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(shareText);
+      } else {
+        const textarea = document.createElement('textarea');
+        textarea.value = shareText;
+        document.body.appendChild(textarea);
+        textarea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textarea);
+      }
+
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2500);
+    } catch {
+      // Fallback silently if clipboard is restricted
+    }
+  };
+
   return (
-    // The win or loss is otherwise silent to a screen reader, since nothing
-    // takes focus when the round ends.
     <div className={styles.reveal} aria-live={'polite'}>
       {props.track.artwork ? (
-        // Decorative: the title sits directly below, so alt text would only
-        // make a screen reader announce the same track twice.
         <img className={styles.revealArt} src={props.track.artwork} alt={''} />
       ) : null}
 
@@ -46,6 +72,16 @@ const Reveal = (props: {
       {!props.won ? (
         <p className={styles.revealMeta}>{t('reveal.playingInFull')}</p>
       ) : null}
+
+      {props.guesses && props.guesses.length > 0 && (
+        <button
+          type="button"
+          className={styles.shareScoreButton}
+          onClick={handleCopyScore}
+        >
+          {copied ? '✓ Score Copied to Clipboard!' : '📋 Share Score'}
+        </button>
+      )}
     </div>
   );
 };

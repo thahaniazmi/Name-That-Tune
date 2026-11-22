@@ -29,22 +29,49 @@ body.name-that-tune {
     pointer-events: none;
   }
 
-  // While guessing, hide items that give away information while playing
+  // While guessing, hide items and sidebars that give away information while playing
   &.name-that-tune--guessing {
     // The left side chunk with the title, artist, album art, etc.
     .main-nowPlayingBar-left,
     // Play/pause/next/previous/etc.
     .player-controls__buttons,
-    // Now Playing sidebar. Everything below its header: cover art, track info,
-    // about the artist, credits, tour dates and merch all name the artist.
+    // Now Playing sidebar completely hidden (contains album art, song title, artist, lyrics, etc.)
     .main-nowPlayingView-mainContainer,
-    // The sidebar header shows the playback context, which is the album title
-    // when playing an album. Its buttons live in a sibling container, so the
-    // panel can still be closed.
-    .main-nowPlayingView-headerText {
-      opacity: 0;
-      visibility: hidden;
-      pointer-events: none;
+    .main-nowPlayingView-headerText,
+    .main-nowPlayingView-nowPlayingWidget,
+    .main-nowPlayingView-section,
+    aside[aria-label*="Now playing" i],
+    aside[aria-label*="En cours de lecture" i],
+    aside[aria-label*="Aktueller Titel" i],
+    aside[aria-label*="Reproduciendo" i],
+    [data-testid="now-playing-widget"] {
+      opacity: 0 !important;
+      visibility: hidden !important;
+      pointer-events: none !important;
+      width: 0 !important;
+      min-width: 0 !important;
+      max-width: 0 !important;
+      padding: 0 !important;
+      margin: 0 !important;
+      overflow: hidden !important;
+    }
+
+    // Left sidebar / Library sidebar (can give away answer in history or currently playing list)
+    .Root__nav-bar,
+    .main-yourLibraryX-entryPoints,
+    aside[aria-label*="Your Library" i],
+    aside[aria-label*="Bibliothèque" i],
+    aside[aria-label*="Bibliothek" i],
+    aside[aria-label*="Tu biblioteca" i] {
+      opacity: 0 !important;
+      visibility: hidden !important;
+      pointer-events: none !important;
+      width: 0 !important;
+      min-width: 0 !important;
+      max-width: 0 !important;
+      padding: 0 !important;
+      margin: 0 !important;
+      overflow: hidden !important;
     }
 
     // Disable playback bar interaction while playing

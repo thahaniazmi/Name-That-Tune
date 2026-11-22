@@ -404,3 +404,172 @@
     color: var(--spice-text);
   }
 }
+
+// Timeline and progress segment bar
+.timelineContainer {
+  width: min(420px, 90vw);
+  box-sizing: border-box;
+}
+
+.timelineSegments {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px;
+  width: 100%;
+}
+
+.timelineSegment {
+  height: 24px;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 700;
+  transition: all 200ms ease;
+  user-select: none;
+}
+
+.segmentTime {
+  opacity: 0.85;
+}
+
+.segmentUpcoming {
+  background: color-mix(in srgb, var(--spice-card) 60%, transparent);
+  border: 1px solid color-mix(in srgb, var(--spice-text) 10%, transparent);
+  color: var(--spice-subtext);
+}
+
+.segmentActive {
+  background: color-mix(in srgb, var(--spice-button) 22%, var(--spice-card));
+  border: 1px solid var(--spice-button);
+  color: var(--spice-button);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--spice-button) 35%, transparent);
+}
+
+.segmentCorrect {
+  background: var(--spice-button);
+  color: var(--spice-main);
+  border: 1px solid var(--spice-button);
+}
+
+.segmentIncorrect {
+  background: #e22134;
+  color: #ffffff;
+  border: 1px solid #e22134;
+}
+
+.segmentSkipped {
+  background: color-mix(in srgb, var(--spice-subtext) 30%, var(--spice-card));
+  color: var(--spice-subtext);
+  border: 1px solid color-mix(in srgb, var(--spice-text) 15%, transparent);
+}
+
+// Share score button on reveal screen
+.shareScoreButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 10px 24px;
+  border-radius: 500px;
+  background: color-mix(in srgb, var(--spice-button) 15%, var(--spice-card));
+  border: 1px solid var(--spice-button);
+  color: var(--spice-button);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 160ms ease;
+
+  &:hover {
+    background: var(--spice-button);
+    color: var(--spice-main);
+    transform: scale(1.03);
+  }
+
+  &:active {
+    transform: scale(0.98);
+  }
+}
+
+// Stats page layout and styling
+.statsCard {
+  width: min(520px, 92vw);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  background: var(--spice-card);
+  padding: 24px;
+  border-radius: 12px;
+  box-sizing: border-box;
+}
+
+.statsSubtitle {
+  font-size: 20px;
+  font-weight: 700;
+  margin: 0;
+  color: var(--spice-text);
+  text-align: center;
+}
+
+.statsWinRate {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--spice-subtext);
+  text-align: center;
+  margin: 0;
+
+  span {
+    color: var(--spice-button);
+    font-size: 18px;
+    font-weight: 700;
+    margin-left: 6px;
+  }
+}
+
+.statsTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  margin-top: 8px;
+
+  th {
+    text-align: left;
+    padding: 8px 12px;
+    color: var(--spice-subtext);
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    border-bottom: 1px solid color-mix(in srgb, var(--spice-text) 12%, transparent);
+
+    &:last-child,
+    &:nth-child(2) {
+      text-align: right;
+    }
+  }
+
+  td {
+    padding: 10px 12px;
+    color: var(--spice-text);
+    border-bottom: 1px solid color-mix(in srgb, var(--spice-text) 6%, transparent);
+
+    &:last-child,
+    &:nth-child(2) {
+      text-align: right;
+    }
+  }
+
+  tr:last-child td {
+    border-bottom: none;
+  }
+}
+
+.statsChartContainer {
+  width: 100%;
+  margin-top: 12px;
+  position: relative;
+}
+

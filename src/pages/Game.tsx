@@ -1,6 +1,7 @@
 import React from 'react';
 import { TFunction } from 'i18next';
 
+import ProgressBar from '../components/ProgressBar';
 import styles from '../css/name-that-tune.module.scss';
 import GuessItem from '../components/GuessItem';
 import Button from '../components/Button';
@@ -636,6 +637,12 @@ class Game extends React.Component<
               </form>
             )}
 
+            <ProgressBar
+              currentStage={stage}
+              guesses={guesses}
+              isComplete={false}
+            />
+
             <Button onClick={this.playClick}>
               {t('playXSeconds', { count: stageToTime(stage) })}
             </Button>
@@ -656,6 +663,8 @@ class Game extends React.Component<
               won={gameWon}
               attempts={guesses.length}
               track={track}
+              guesses={guesses}
+              mode={mode}
             />
 
             <Button
