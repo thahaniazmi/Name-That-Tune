@@ -1,6 +1,8 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
+
 import styles from '../css/name-that-tune.module.scss';
-import { ROUND_TIMES } from '../round';
+import { ROUND_TIMES, stageToTime } from '../round';
 
 export interface ProgressBarProps {
   currentStage: number;
@@ -15,10 +17,32 @@ export const ProgressBar: React.FC<ProgressBarProps> = ({
   isComplete = false,
   won = false,
 }) => {
+  const { t } = useTranslation();
+  const segmentCount = Math.max(
+    ROUND_TIMES.length,
+    guesses.length,
+    isComplete ? 0 : currentStage + 1,
+  );
+  const currentStep = Math.min(currentStage + 1, segmentCount);
+  const currentSeconds = stageToTime(currentStage);
+
   return (
-    <div className={styles.timelineContainer} role="progressbar" aria-label="Clue progression">
+    <div
+      className={styles.timelineContainer}
+      role="progressbar"
+      aria-label={t('progress.label')}
+      aria-valuemin={1}
+      aria-valuemax={segmentCount}
+      aria-valuenow={currentStep}
+      aria-valuetext={t('progress.step', {
+        current: currentStep,
+        total: segmentCount,
+        seconds: currentSeconds,
+      })}
+    >
       <div className={styles.timelineSegments}>
-        {ROUND_TIMES.map((time, index) => {
+        {Array.from({ length: segmentCount }, (_, index) => {
+          const time = stageToTime(index);
           let segmentState = styles.segmentUpcoming;
           const guess = guesses[index];
 
@@ -30,17 +54,19 @@ export const ProgressBar: React.FC<ProgressBarProps> = ({
             } else {
               segmentState = styles.segmentIncorrect;
             }
-          } else if (index === currentStage) {
+          } else if (!isComplete && index === currentStage) {
             segmentState = styles.segmentActive;
           }
 
           return (
             <div
-              key={time}
+              key={index}
               className={`${styles.timelineSegment} ${segmentState}`}
-              title={`${time}s clue`}
+              title={t('progress.clueTitle', { count: time })}
             >
-              <span className={styles.segmentTime}>{time}s</span>
+              <span className={styles.segmentTime}>
+                {t('stats.xSeconds', { count: time })}
+              </span>
             </div>
           );
         })}

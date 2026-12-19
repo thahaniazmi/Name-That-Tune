@@ -221,7 +221,7 @@ const afterBundle = async () => {
     const body = fs.readFileSync(file, 'utf-8');
     fs.writeFileSync(file, [
       '(async function() {',
-      '          while (!Spicetify.React || !Spicetify.ReactDOM) {',
+      '          while (typeof Spicetify === \'undefined\' || !Spicetify.React || !Spicetify.ReactDOM) {',
       '            await new Promise(resolve => setTimeout(resolve, 10));',
       '          }',
       `          ${body}`,

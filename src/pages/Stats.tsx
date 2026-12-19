@@ -13,12 +13,8 @@ import {
 } from 'chart.js';
 import ChartDataLabels from 'chartjs-plugin-datalabels';
 
-import { getLocalStorageDataFromKey } from '../Utils';
-import { stageToTime } from '../logic';
-import { STATS_KEY } from '../constants';
-// import Button from '../components/Button';
-
-import { SavedStats } from '../types/name-that-tune';
+import Button from '../components/Button';
+import { readStats, summarizeStats } from '../logic';
 
 import styles from '../css/name-that-tune.module.scss';
 
@@ -33,9 +29,21 @@ ChartJS.register(
   ChartDataLabels,
 );
 
-function BarChart({ options, data }: {
-  options: ChartOptions<'bar'>;
-  data: ChartData<'bar'>;
+const readThemeColor = (variable: string, fallback: string) => {
+  if (typeof window === 'undefined' || typeof document === 'undefined') {
+    return fallback;
+  }
+  const value = getComputedStyle(document.documentElement)
+    .getPropertyValue(variable)
+    .trim();
+  return value || fallback;
+};
+
+function BarChart({ labels, values, datasetLabel, formatCount }: {
+  labels: string[];
+  values: number[];
+  datasetLabel: string;
+  formatCount: (count: number) => string;
 }) {
   const canvasRef = React.useRef<HTMLCanvasElement>(null);
 
@@ -44,80 +52,33 @@ function BarChart({ options, data }: {
       return;
     }
 
-    const chart = new ChartJS(canvasRef.current, {
-      type: 'bar',
-      data,
-      options,
-    });
+    const textColor = readThemeColor('--spice-text', '#ffffff');
+    const subtextColor = readThemeColor('--spice-subtext', '#b3b3b3');
+    const accentColor = readThemeColor('--spice-button', '#1db954');
 
-    return () => chart.destroy();
-  }, [data, options]);
-
-  return <canvas ref={canvasRef} />;
-}
-
-// ChartJS.defaults.color = '#fff';
-// ChartJS.defaults.backgroundColor = '#fff';
-// ChartJS.defaults.borderColor = '#fff';
-
-class Stats extends React.Component<{ t: TFunction }> {
-  state = {
-    // // What guess you're on
-    // stage: 0,
-    // // The current guess
-    // guess: '',
-    // // Past guesses
-    // guesses: [],
-    // gameState: GameState.Playing,
-  };
-
-  constructor(props) {
-    super(props);
-  }
-
-  render() {
-    const { t } = this.props;
-    // const labels = ['1s', '2s', '4s', '7s', '11s', '16s', '>16s', 'gave up'];
-    const savedStats = getLocalStorageDataFromKey(STATS_KEY, {}) as SavedStats;
-    const parsedStats = Object.entries(savedStats)
-      .reduce((accum, [key, value]) => {
-        const stage = parseInt(key, 10);
-        // I pass in -1 when saving if they gave up
-        if (stage === -1) {
-          accum[t('stats.gaveUp')] = value;
-        } else if (stage > 5) { // >16s
-          const longOnes = accum[t('stats.greaterThan16')] || 0;
-          accum[t('stats.greaterThan16')] = longOnes + value;
-        } else { // stage is 0-5, output seconds
-          const time = stageToTime(stage);
-          accum[t('stats.xSeconds', { count: time })] = value;
-        }
-        return accum;
-      }, {} as { [key: string]: number });
-
-    const chartData = {
-      labels: Object.keys(parsedStats),
+    const data: ChartData<'bar'> = {
+      labels,
       datasets: [
         {
-          label: 'Songs',
-          data: Object.values(parsedStats),
-          backgroundColor: 'rgba(29, 185, 84, 0.75)',
-          hoverBackgroundColor: 'rgba(29, 185, 84, 0.95)',
+          label: datasetLabel,
+          data: values,
+          backgroundColor: accentColor,
+          hoverBackgroundColor: accentColor,
           borderRadius: 4,
           maxBarThickness: 36,
         },
       ],
     };
 
-    const chartOptions: ChartOptions<'bar'> = {
+    const options: ChartOptions<'bar'> = {
       responsive: true,
       maintainAspectRatio: true,
       aspectRatio: 2,
-      indexAxis: 'y' as const,
+      indexAxis: 'y',
       layout: {
         padding: {
           left: 12,
-          right: 24,
+          right: 56,
         },
       },
       plugins: {
@@ -125,30 +86,29 @@ class Stats extends React.Component<{ t: TFunction }> {
           display: false,
         },
         datalabels: {
-          color: '#fff',
-          anchor: 'end' as const,
-          align: 'end' as const,
-          offset: 4,
+          color: textColor,
+          anchor: 'end',
+          align: 'end',
+          offset: 6,
           clip: false,
-          formatter: (value) => {
-            return t('stats.songWithCount', { count: value });
-          },
+          formatter: (value) => formatCount(Number(value)),
         },
       },
       scales: {
         x: {
           beginAtZero: true,
+          grace: '15%',
           ticks: {
             precision: 0,
-            color: '#b3b3b3',
+            color: subtextColor,
           },
           grid: {
-            color: 'rgba(255, 255, 255, 0.08)',
+            color: 'rgba(128, 128, 128, 0.16)',
           },
         },
         y: {
           ticks: {
-            color: '#ffffff',
+            color: textColor,
             font: {
               size: 13,
               weight: 'bold',
@@ -160,27 +120,63 @@ class Stats extends React.Component<{ t: TFunction }> {
         },
       },
       animation: {
-        duration: 800,
+        duration: 600,
       },
     };
 
-    const totalGames = Object.values(savedStats).reduce((accum, value) => accum + value, 0);
-    const winPercentage = totalGames === 0
-      ? 0
-      : 1 - (savedStats['-1'] || 0) / totalGames;
+    const chart = new ChartJS(canvasRef.current, {
+      type: 'bar',
+      data,
+      options,
+    });
+
+    return () => chart.destroy();
+  }, [labels, values, datasetLabel, formatCount]);
+
+  return <canvas ref={canvasRef} />;
+}
+
+class Stats extends React.Component<{ t: TFunction }> {
+  goToGame = () => {
+    Spicetify.Platform.History.push({
+      pathname: '/name-that-tune',
+    });
+  };
+
+  render() {
+    const { t } = this.props;
+    const savedStats = readStats();
+    const { entries, totalGames, winPercentage } = summarizeStats(savedStats, {
+      gaveUp: t('stats.gaveUp'),
+      greaterThan16: t('stats.greaterThan16'),
+      formatSeconds: (seconds) => t('stats.xSeconds', { count: seconds }),
+    });
+
+    const formattedRate = `${(winPercentage * 100).toFixed(1)}%`;
+    const winRateTemplate = t('stats.winPercentage', { percentage: '__RATE__' });
+    const [winRatePrefix, winRateSuffix = ''] = winRateTemplate.split(/__RATE__\s*%?/);
+
+    const chartLabels = entries.map((entry) => entry.label);
+    const chartValues = entries.map((entry) => entry.count);
 
     return (
       <div className={styles.container}>
         <div className={styles.statsCard}>
-          <h1 className={styles.title}>{t('title')}</h1>
+          <header className={styles.statsHeader}>
+            <h1 className={styles.title}>{t('title')}</h1>
+            <Button variant={'tertiary'} onClick={this.goToGame}>
+              {t('stats.backToGame')}
+            </Button>
+          </header>
           <h2 className={styles.statsSubtitle}>{t('stats.title')}</h2>
           {totalGames === 0 ? (
-            <p style={{ textAlign: 'center', color: 'var(--spice-subtext)' }}>{t('stats.noGames')}</p>
+            <p className={styles.statsEmpty}>{t('stats.noGames')}</p>
           ) : (
             <>
               <p className={styles.statsWinRate}>
-                {t('stats.winPercentage', { percentage: '' }).replace(/:\s*$/, '')}:
-                <span>{(winPercentage * 100).toFixed(1)}%</span>
+                {winRatePrefix}
+                <span>{formattedRate}</span>
+                {winRateSuffix}
               </p>
               <table className={styles.statsTable}>
                 <thead>
@@ -191,17 +187,22 @@ class Stats extends React.Component<{ t: TFunction }> {
                   </tr>
                 </thead>
                 <tbody>
-                  {Object.entries(parsedStats).map(([key, value]) => (
-                    <tr key={key}>
-                      <td>{key}</td>
-                      <td>{value}</td>
-                      <td>{((value / totalGames) * 100).toFixed(1)}%</td>
+                  {entries.map(({ label, count }) => (
+                    <tr key={label}>
+                      <td>{label}</td>
+                      <td>{count}</td>
+                      <td>{((count / totalGames) * 100).toFixed(1)}%</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
               <div className={styles.statsChartContainer}>
-                <BarChart options={chartOptions} data={chartData} />
+                <BarChart
+                  labels={chartLabels}
+                  values={chartValues}
+                  datasetLabel={t('stats.songs')}
+                  formatCount={(count) => t('stats.songWithCount', { count })}
+                />
               </div>
             </>
           )}

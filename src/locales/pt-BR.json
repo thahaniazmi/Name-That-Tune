@@ -16,7 +16,7 @@
       "playingInFull": "Tocando completa"
     },
     "menuEntry": "Jogar $t(appName)",
-    "sendingURIs_one": "Enviando{{count}} URI para $t(appName)",
+    "sendingURIs_one": "Enviando {{count}} URI para $t(appName)",
     "sendingURIs_other": "Enviando {{count}} URIs para $t(appName)",
     "stats": {
       "title": "Status",

@@ -19,8 +19,10 @@ describe('round timing', () => {
     expect(stageToTime(7)).toBe(29);
   });
 
-  it('clamps negative stages to the first clue', () => {
+  it('clamps negative and non-finite stages to the first clue', () => {
     expect(stageToTime(-5)).toBe(1);
+    expect(stageToTime(Number.NaN)).toBe(1);
+    expect(stageToTime(2.9)).toBe(4);
   });
 
   it('marks only the sixth clue as final', () => {
@@ -37,7 +39,10 @@ describe('pickSnippetStart', () => {
     expect(pickSnippetStart(180_000, 1)).toBe(162);
   });
 
-  it('falls back to the intro when a track is too short', () => {
+  it('falls back to the intro when a track is too short or invalid', () => {
     expect(pickSnippetStart(16_000, 0.75)).toBe(0);
+    expect(pickSnippetStart(Number.NaN, 0.5)).toBe(0);
+    expect(pickSnippetStart(-1000, 0.5)).toBe(0);
+    expect(pickSnippetStart(180_000, Number.NaN)).toBe(10);
   });
 });

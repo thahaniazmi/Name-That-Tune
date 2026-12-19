@@ -10,12 +10,20 @@ export default class AudioManager {
     }
 
     if (
-      this.debouncing
-      && event.timeStamp - this.debouncing < this.DEBOUNCE_TIME
+      typeof Spicetify.Player.isPlaying === 'function'
+      && !Spicetify.Player.isPlaying()
     ) {
       return;
     }
-    this.debouncing = event.timeStamp;
+
+    const now = event.timeStamp || Date.now();
+    if (
+      this.debouncing
+      && now >= this.debouncing
+      && now - this.debouncing < this.DEBOUNCE_TIME
+    ) {
+      return;
+    }
 
     const songLengthMillis = Spicetify.Player.getDuration();
     if (!songLengthMillis) {
@@ -32,6 +40,9 @@ export default class AudioManager {
     const effectiveEnd = Math.min(requestedEnd, latestSafeEnd);
 
     if (Spicetify.Player.getProgress() >= effectiveEnd) {
+      // Only debounce after an actual stop/seek so normal progress ticks never
+      // suppress the tick that crosses the clip boundary.
+      this.debouncing = now;
       Spicetify.Player.pause();
       Spicetify.Player.seek(this.startSeconds * 1000);
     }
@@ -40,11 +51,13 @@ export default class AudioManager {
   setWindow(startSeconds: number, durationSeconds: number) {
     this.startSeconds = Math.max(0, startSeconds);
     this.durationSeconds = Math.max(0, durationSeconds);
+    this.debouncing = 0;
   }
 
   clearWindow() {
     this.startSeconds = 0;
     this.durationSeconds = 0;
+    this.debouncing = 0;
   }
 
   listen() {
@@ -56,6 +69,7 @@ export default class AudioManager {
   }
 
   play() {
+    this.debouncing = 0;
     Spicetify.Player.pause();
     Spicetify.Player.seek(this.startSeconds * 1000);
     Spicetify.Player.play();

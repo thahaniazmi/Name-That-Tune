@@ -24,7 +24,7 @@
       "songs": "Пісні",
       "winPercentage": "Відсоток перемог: {{percentage}}%",
       "songWithCount_one": "{{count}} пісня",
-	  "songWithCount_few": "{{count}} пісні",
+      "songWithCount_few": "{{count}} пісні",
       "songWithCount_many": "{{count}} пісень",
       "songWithCount_other": "{{count}} пісень",
       "gaveUp": "Здались",

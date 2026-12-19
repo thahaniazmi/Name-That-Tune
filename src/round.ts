@@ -17,7 +17,7 @@ export type RoundTrack = {
  * choose to keep guessing.
  */
 export const stageToTime = (stage: number) => {
-  const safeStage = Math.max(0, stage);
+  const safeStage = Number.isFinite(stage) ? Math.max(0, Math.floor(stage)) : 0;
   return 1 + 0.5 * (safeStage + safeStage ** 2);
 };
 
@@ -34,7 +34,11 @@ export const pickSnippetStart = (
   durationMs: number,
   randomValue = Math.random(),
 ) => {
-  const durationSeconds = Math.max(0, durationMs / 1000);
+  if (!Number.isFinite(durationMs) || durationMs <= 0) {
+    return 0;
+  }
+
+  const durationSeconds = durationMs / 1000;
   const latestStart = Math.max(0, durationSeconds - stageToTime(MAX_ATTEMPTS - 1) - 1);
 
   if (latestStart === 0) {
@@ -42,6 +46,7 @@ export const pickSnippetStart = (
   }
 
   const earliestStart = Math.min(10, latestStart);
-  const boundedRandom = Math.max(0, Math.min(randomValue, 0.999999));
+  const safeRandom = Number.isFinite(randomValue) ? randomValue : 0;
+  const boundedRandom = Math.max(0, Math.min(safeRandom, 0.999999));
   return Math.floor(earliestStart + boundedRandom * (latestStart - earliestStart));
 };

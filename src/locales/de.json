@@ -4,7 +4,7 @@
     "title": "🎵 $t(appName)",
     "guessPlaceholder": "Rate den Titel",
     "suggestionsLabel": "Titelvorschläge",
-	  "playXSeconds": "Spiele {{count}}s ab",
+    "playXSeconds": "Spiele {{count}}s ab",
     "guessBtn": "Raten",
     "skipBtn": "Überspringen +{{count}}s",
     "skipped": "Übersprungen",

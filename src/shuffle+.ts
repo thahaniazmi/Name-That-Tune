@@ -16,16 +16,30 @@
 // sha256 hashes (upstream pins them for older Spotify versions that no longer
 // ship those definitions).
 
-export async function Queue(list, context = null) {
-  const playable = list.filter(track => track);
+export async function Queue(list, context = null): Promise<true | 'same-track'> {
+  const playable = [...new Set(list.filter(track => track))];
   const count = playable.length;
 
   if (count === 0) throw 'No playable songs were found';
 
+  const currentUri = Spicetify.Player.data?.item?.uri;
+  if (currentUri && count > 1 && playable[0] === currentUri) {
+    // Avoid picking the currently playing track first, otherwise Spotify
+    // may not emit a `songchange` event when advancing.
+    const swapIndex = playable.findIndex(uri => uri !== currentUri);
+    if (swapIndex > 0) {
+      [playable[0], playable[swapIndex]] = [playable[swapIndex], playable[0]];
+    }
+  }
+
   // Delimits the end of our list, as Spotify may add new context tracks to the queue
   const queueList = [...playable, 'spotify:delimiter'];
 
-  const { _queue, _client } = Spicetify.Platform.PlayerAPI._queue;
+  const queueApi = Spicetify.Platform.PlayerAPI?._queue;
+  if (!queueApi?._queue || !queueApi?._client) {
+    throw 'Unable to access Spotify player queue';
+  }
+  const { _queue, _client } = queueApi;
   const { prevTracks, queueRevision } = _queue;
 
   // Format tracks with default values
@@ -50,13 +64,21 @@ export async function Queue(list, context = null) {
   });
 
   if (context) {
-    const { sessionId } = Spicetify.Platform.PlayerAPI.getState();
-    Spicetify.Platform.PlayerAPI.updateContext(sessionId, { uri: context, url: 'context://' + context });
+    const sessionId = Spicetify.Platform.PlayerAPI.getState?.()?.sessionId;
+    if (sessionId) {
+      Spicetify.Platform.PlayerAPI.updateContext(sessionId, { uri: context, url: 'context://' + context });
+    }
+  }
+
+  if (count === 1 && currentUri && playable[0] === currentUri) {
+    Spicetify.showNotification(`Shuffled ${count} Song`);
+    return 'same-track';
   }
 
   Spicetify.Player.next();
 
-  Spicetify.showNotification(`Shuffled ${count} Songs`);
+  Spicetify.showNotification(`Shuffled ${count} ${count === 1 ? 'Song' : 'Songs'}`);
+  return true;
 }
 
 export function shuffle(array) {
@@ -86,8 +108,8 @@ async function fetchPlaylistTracks(uri) {
     limit: 9999999,
   });
 
-  return response.items
-    .filter(track => track.isPlayable && track.uri?.startsWith('spotify:track:'))
+  return (response?.items ?? [])
+    .filter(track => track?.isPlayable && track?.uri?.startsWith('spotify:track:'))
     .map(track => track.uri);
 }
 
@@ -97,10 +119,10 @@ async function fetchAlbumTracks(uri, includeMetadata = false) {
   const { data, errors } = await Spicetify.GraphQL.Request(queryAlbumTracks, { uri, offset: 0, limit: 100 });
 
   if (errors) throw errors[0].message;
-  if (data.albumUnion.playability.playable === false) throw 'Album is not playable';
+  if (data?.albumUnion?.playability?.playable === false) throw 'Album is not playable';
 
-  return (data.albumUnion?.tracksV2 ?? data.albumUnion?.tracks ?? []).items
-    .filter(({ track }) => track.playability.playable)
+  return (data?.albumUnion?.tracksV2?.items ?? data?.albumUnion?.tracks?.items ?? [])
+    .filter(({ track }) => track?.playability?.playable)
     .map(({ track }) => (includeMetadata ? track : track.uri));
 }
 
@@ -147,32 +169,38 @@ async function fetchArtistTracks(uri) {
   });
   if (overview.errors) throw overview.errors[0].message;
 
-  const artistName = overview.data.artistUnion.profile.name;
-  const releases = discography.data.artistUnion.discography.all.items.map(({ releases }) => releases.items).flat();
+  const artistName = overview.data?.artistUnion?.profile?.name;
+  const releases = (discography.data?.artistUnion?.discography?.all?.items ?? [])
+    .map(({ releases }) => releases?.items ?? [])
+    .flat();
 
   const artistAlbums = releases.filter(album => album.type === 'ALBUM');
   const artistSingles = releases.filter(album => album.type === 'SINGLE' || album.type === 'EP');
 
   if (artistAlbums.length === 0 && artistSingles.length === 0) throw 'Artist has no releases';
 
-  // const allArtistAlbumsTracks = CONFIG.artistMode !== 'single' ? await scanForTracksFromAlbums(artistAlbums, artistName, 'album') : [];
-  // const allArtistSinglesTracks = CONFIG.artistMode !== 'album' ? await scanForTracksFromAlbums(artistSingles, artistName, 'single') : [];
-  // TODO: I think I just want the singles?
-  const allArtistSinglesTracks = await scanForTracksFromAlbums(artistSingles, artistName);
+  // Prefer singles/EPs, but fall back to albums for artists without any singles.
+  const allArtistSinglesTracks = artistSingles.length > 0
+    ? await scanForTracksFromAlbums(artistSingles, artistName)
+    : [];
 
-  return allArtistSinglesTracks;
+  if (allArtistSinglesTracks.length > 0) {
+    return allArtistSinglesTracks;
+  }
+
+  return await scanForTracksFromAlbums(artistAlbums, artistName);
 }
 
 async function fetchLocalTracks() {
   const res = await Spicetify.Platform.LocalFilesAPI.getTracks();
 
-  return res.map(track => track.uri);
+  return (res ?? []).map(track => track.uri);
 }
 
 async function fetchLikedTracks() {
   const res = await Spicetify.Platform.LibraryAPI.getTracks({ limit: 9999999 });
 
-  return res.items.filter(track => track.isPlayable).map(track => track.uri);
+  return (res?.items ?? []).filter(track => track?.isPlayable).map(track => track.uri);
 }
 
 async function fetchCollection(uriObj) {
@@ -290,8 +318,7 @@ export async function fetchAndPlay(rawUri) {
       }
     }
 
-    await Queue(shuffle(list), context);
-    return true;
+    return await Queue(shuffle(list), context);
   } catch (error) {
     Spicetify.showNotification(String(error), true);
     console.error(error);

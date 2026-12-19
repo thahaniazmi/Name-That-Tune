@@ -4,18 +4,23 @@
  * @param fallback Fallback value if the key is not found
  * @returns The data stored in localStorage, or the fallback value if not found
  */
-export const getLocalStorageDataFromKey = (key: string, fallback?) => {
-  const data = localStorage.getItem(key);
+export const getLocalStorageDataFromKey = <T = unknown>(key: string, fallback?: T): T => {
+  let data: string | null = null;
+  try {
+    data = localStorage.getItem(key);
+  } catch {
+    return fallback as T;
+  }
 
   if (data) {
     try {
       // If it's json parse it
-      return JSON.parse(data);
+      return JSON.parse(data) as T;
     } catch {
       // If it's just a string or something
-      return data;
+      return data as unknown as T;
     }
   } else {
-    return fallback;
+    return fallback as T;
   }
 };

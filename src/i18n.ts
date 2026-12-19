@@ -43,7 +43,7 @@ export default function initI18n() {
         uk,
       },
       // Use the locale the user picked in Spotify, not the embedded browser's — they can differ
-      lng: Spicetify.Locale.getLocale(),
+      lng: Spicetify?.Locale?.getLocale?.() || 'en',
       fallbackLng: 'en',
       interpolation: {
         escapeValue: false, // react already safes from xss => https://www.i18next.com/translation-function/interpolation#unescape

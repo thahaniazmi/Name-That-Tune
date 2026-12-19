@@ -6,6 +6,7 @@ import initI18n from '../i18n';
 
 (async () => {
   while (
+    typeof Spicetify === 'undefined' ||
     !(
       Spicetify?.Platform &&
       Spicetify?.ContextMenu &&
@@ -20,31 +21,31 @@ import initI18n from '../i18n';
   // Only after the poll above — initI18n reads Spicetify.Locale.
   initI18n();
 
-  console.log('running name-that-tune extension');
+  const syncBodyClasses = (pathname: string) => {
+    const normalizedPath = pathname.replace(/\/+$/, '');
+    const onApp = normalizedPath === '/name-that-tune'
+      || normalizedPath.startsWith('/name-that-tune/');
+    const onStats = normalizedPath === '/name-that-tune/stats';
+
+    // Add class to body to indicate that the app is open
+    document.body.classList.toggle('name-that-tune', onApp);
+
+    // Hide now-playing info on the game route, but keep controls visible on Stats
+    toggleIsGuessing(onApp && !onStats);
+  };
+
+  // Sync initial route in case Spotify booted directly onto the app
+  if (Spicetify.Platform.History?.location?.pathname) {
+    syncBodyClasses(Spicetify.Platform.History.location.pathname);
+  }
 
   // Show/hide the now playing info on navigation
   Spicetify.Platform.History.listen((data) => {
-    console.log('History changed', data);
-
-    const onApp = data.pathname.indexOf('name-that-tune') != -1;
-
-    // Add class to main container to indicate that the app is open
-    document.body.classList.toggle('name-that-tune', onApp);
-
-    // When app is first launched, it starts in guessing mode
-    toggleIsGuessing(onApp);
+    syncBodyClasses(data.pathname);
   });
 
   function sendToApp(URIs: string[]) {
     Spicetify.showNotification(t('sendingURIs', { count: URIs.length }));
-    console.log('Sending URIs:', URIs);
-    // example artist: spotify:artist:5k979N1TnPncUyqlXlaRSv
-    // example playlist: spotify:playlist:37i9dQZF1DZ06evO38b2WA
-
-    URIs.forEach((uri) => {
-      const uriObj = Spicetify.URI.fromString(uri);
-      console.log('uriObj:', uriObj);
-    });
 
     Spicetify.Platform.History.push({
       pathname: '/name-that-tune',
@@ -58,21 +59,34 @@ import initI18n from '../i18n';
   }
 
   function shouldDisplayContextMenu(URIs: string[]) {
-    if (URIs.length === 1) {
-      const uriObj = Spicetify.URI.fromString(URIs[0]);
-      switch (uriObj.type) {
-      case Spicetify.URI.Type.PLAYLIST:
-      case Spicetify.URI.Type.PLAYLIST_V2:
-      case Spicetify.URI.Type.FOLDER:
-      case Spicetify.URI.Type.ALBUM:
-      case Spicetify.URI.Type.COLLECTION:
-      case Spicetify.URI.Type.ARTIST:
-        return true;
-      }
+    if (!URIs?.length) {
       return false;
     }
-    // User selects multiple tracks in a list.
-    return true;
+
+    try {
+      if (URIs.length === 1) {
+        const uriObj = Spicetify.URI.fromString(URIs[0]);
+        switch (uriObj?.type) {
+        case Spicetify.URI.Type.PLAYLIST:
+        case Spicetify.URI.Type.PLAYLIST_V2:
+        case Spicetify.URI.Type.FOLDER:
+        case Spicetify.URI.Type.ALBUM:
+        case Spicetify.URI.Type.COLLECTION:
+        case Spicetify.URI.Type.ARTIST:
+          return true;
+        }
+        return false;
+      }
+
+      // User selects multiple tracks in a list.
+      return URIs.every((uri) => {
+        const type = Spicetify.URI.fromString(uri)?.type;
+        return type === Spicetify.URI.Type.TRACK
+          || type === Spicetify.URI.Type.LOCAL_TRACK;
+      });
+    } catch {
+      return false;
+    }
   }
 
   const contextMenuItem = new Spicetify.ContextMenu.Item(
@@ -80,8 +94,6 @@ import initI18n from '../i18n';
     sendToApp,
     shouldDisplayContextMenu,
     'gamepad',
-    // 'chevron-right',
-    // 'play',
   );
 
   contextMenuItem.register();

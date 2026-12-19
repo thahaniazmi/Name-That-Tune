@@ -21,6 +21,11 @@
       "intro": "Intro",
       "random": "Random spot"
     },
+    "progress": {
+      "label": "Clue progression",
+      "clueTitle": "{{count}}s clue",
+      "step": "Clue {{current}} of {{total}} ({{seconds}}s)"
+    },
     "search": {
       "loading": "Searching Spotify…",
       "empty": "No matching songs found",
@@ -36,14 +41,18 @@
     },
     "reveal": {
       "wonIn": "Got it in {{count}}",
+      "gaveUp": "Gave up",
       "gaveUpAfter": "Gave up after {{count}}",
-      "playingInFull": "Playing in full"
+      "playingInFull": "Playing in full",
+      "shareScore": "📋 Share score",
+      "scoreCopied": "✓ Copied to clipboard!"
     },
     "menuEntry": "Play $t(appName)",
     "sendingURIs_one": "Sending {{count}} URI to $t(appName)",
     "sendingURIs_other": "Sending {{count}} URIs to $t(appName)",
     "stats": {
       "title": "Stats",
+      "backToGame": "Back to game",
       "time": "Time",
       "songs": "Songs",
       "noGames": "Play a round to start building your stats.",

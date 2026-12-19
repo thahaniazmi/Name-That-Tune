@@ -93,28 +93,43 @@ const SEARCH_DEFINITIONS = [
 
 type SearchDefinition = (typeof SEARCH_DEFINITIONS)[number];
 
-let resolved: { definition: unknown, entry: SearchDefinition } | undefined;
+type ResolvedSearch = {
+  definition: unknown;
+  entry: SearchDefinition;
+};
+
+let resolved: ResolvedSearch | undefined;
 let missingDefinitionLogged = false;
+
+/** Reset cached GraphQL definition lookup (useful in tests). */
+export const resetSearchCache = () => {
+  resolved = undefined;
+  missingDefinitionLogged = false;
+};
 
 // Resolved lazily rather than at module scope, since the definitions are only
 // populated once Spotify's own bundle has loaded. A failed lookup is retried on
 // the next keystroke, but only complains the once.
-const getSearchDefinition = () => {
+const getAvailableSearchDefinitions = (): ResolvedSearch[] => {
+  const definitions = Spicetify.GraphQL?.Definitions ?? {};
+  const available: ResolvedSearch[] = [];
+
   if (resolved) {
-    return resolved;
+    available.push(resolved);
   }
 
-  const definitions = Spicetify.GraphQL?.Definitions ?? {};
-
   for (const entry of SEARCH_DEFINITIONS) {
+    if (resolved?.entry.name === entry.name) {
+      continue;
+    }
+
     const definition = definitions[entry.name];
     if (definition) {
-      resolved = { definition, entry };
-      return resolved;
+      available.push({ definition, entry });
     }
   }
 
-  if (!missingDefinitionLogged) {
+  if (available.length === 0 && !missingDefinitionLogged) {
     missingDefinitionLogged = true;
     console.error(
       'Song suggestions are unavailable: Spotify exposes none of the search '
@@ -122,7 +137,7 @@ const getSearchDefinition = () => {
     );
   }
 
-  return undefined;
+  return available;
 };
 
 export const searchTracks = async (
@@ -134,19 +149,41 @@ export const searchTracks = async (
     return [];
   }
 
-  const search = getSearchDefinition();
+  const candidates = getAvailableSearchDefinitions();
 
-  if (!search) {
+  if (candidates.length === 0) {
     return [];
   }
 
-  const response = await Spicetify.GraphQL.Request(
-    search.definition,
-    search.entry.variables(trimmedQuery),
-  ) as SearchSuggestionsResponse;
+  let response: SearchSuggestionsResponse | undefined;
+  let lastError: unknown;
 
-  if (response.errors?.length) {
-    throw new Error('Spotify returned an error while searching');
+  for (const search of candidates) {
+    try {
+      const candidateResponse = await Spicetify.GraphQL.Request(
+        search.definition,
+        search.entry.variables(trimmedQuery),
+      ) as SearchSuggestionsResponse | undefined;
+
+      if (candidateResponse?.errors?.length) {
+        throw new Error('Spotify returned an error while searching');
+      }
+
+      resolved = search;
+      response = candidateResponse;
+      break;
+    } catch (error) {
+      lastError = error;
+      if (resolved?.entry.name === search.entry.name) {
+        resolved = undefined;
+      }
+    }
+  }
+
+  if (!response) {
+    throw lastError instanceof Error
+      ? lastError
+      : new Error('Spotify returned an error while searching');
   }
 
   const results =

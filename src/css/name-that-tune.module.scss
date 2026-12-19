@@ -5,7 +5,10 @@
   flex-direction: column;
   gap: 20px;
   box-sizing: border-box;
-  padding: 40px 0 32px;
+  padding: 40px 16px 32px;
+  margin: 0 auto;
+  width: 100%;
+  max-width: 100%;
 }
 
 // The heading and the stats link share a row across the top of the game column,
@@ -22,26 +25,6 @@
   font-size: 22px;
   margin: 0;
   color: var(--spice-text);
-}
-
-.button {
-  padding: 10px;
-  border-radius: 10px;
-  border:none;
-  color: black;
-  background-color: rgb(255, 255, 255);
-
-  &:hover {
-    background-color: rgb(243, 243, 243);
-  }
-
-  &:active {
-    background-color: rgb(228, 228, 228);
-  }
-}
-
-.counter {
-  font-size: 50px;
 }
 
 .input {
@@ -393,6 +376,11 @@
     animation: none;
     border-color: var(--spice-button);
   }
+
+  .timelineSegment,
+  .shareScoreButton {
+    transition: none;
+  }
 }
 
 .keepGuessingPrompt {
@@ -492,6 +480,11 @@
   &:active {
     transform: scale(0.98);
   }
+
+  &:focus-visible {
+    outline: 2px solid var(--spice-text);
+    outline-offset: 3px;
+  }
 }
 
 // Stats page layout and styling
@@ -506,12 +499,25 @@
   box-sizing: border-box;
 }
 
+.statsHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
 .statsSubtitle {
   font-size: 20px;
   font-weight: 700;
   margin: 0;
   color: var(--spice-text);
   text-align: center;
+}
+
+.statsEmpty {
+  margin: 0;
+  text-align: center;
+  color: var(--spice-subtext);
 }
 
 .statsWinRate {

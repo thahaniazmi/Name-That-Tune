@@ -3,6 +3,7 @@ import React from 'react';
 import { t } from 'i18next';
 
 import initI18n from './i18n';
+import { toggleIsGuessing } from './logic';
 
 import Game from './pages/Game';
 import Stats from './pages/Stats';
@@ -15,6 +16,7 @@ initI18n();
 
 type HistoryLocation = {
   pathname: string;
+  search?: string;
   key?: string;
   state?: { URIs?: string[] };
 };
@@ -29,6 +31,7 @@ class App extends React.Component<Record<string, never>, { location: HistoryLoca
   // Spotify's router doesn't necessarily re-render us on its own, so listen
   // ourselves to make sure relaunching the game picks up the new URIs
   componentDidMount() {
+    document.body.classList.add('name-that-tune');
     this.unlisten = Spicetify.Platform.History.listen((location: HistoryLocation) => {
       this.setState({ location });
     });
@@ -36,18 +39,22 @@ class App extends React.Component<Record<string, never>, { location: HistoryLoca
 
   componentWillUnmount() {
     this.unlisten?.();
+    document.body.classList.remove('name-that-tune');
+    toggleIsGuessing(false);
   }
 
   render() {
     const { location } = this.state;
+    const normalizedPath = location.pathname.replace(/\/+$/, '');
     // If page state set to stats, render it
-    if (location.pathname === '/name-that-tune/stats') {
+    if (normalizedPath === '/name-that-tune/stats') {
       return <Stats t={t} />;
     } // Otherwise, render the main Game
     else {
       // Keyed on the history entry so that relaunching from the game page
       // remounts with the new URIs rather than reusing the running game
-      return <Game key={location.key} URIs={location.state?.URIs} t={t} />;
+      const gameKey = location.key ?? `${location.pathname}${location.search ?? ''}`;
+      return <Game key={gameKey} URIs={location.state?.URIs} t={t} />;
     }
   }
 }

@@ -19,47 +19,6 @@ body.name-that-tune {
     display: none;
   }
 
-  // Now Playing sidebar completely hidden while app is open
-  // (contains album art, song title, artist, lyrics, etc., and messes layout when reappearing)
-  .main-nowPlayingView-mainContainer,
-  .main-nowPlayingView-headerText,
-  .main-nowPlayingView-nowPlayingWidget,
-  .main-nowPlayingView-section,
-  aside[aria-label*="Now playing" i],
-  aside[aria-label*="En cours de lecture" i],
-  aside[aria-label*="Aktueller Titel" i],
-  aside[aria-label*="Reproduciendo" i],
-  [data-testid="now-playing-widget"] {
-    opacity: 0 !important;
-    visibility: hidden !important;
-    pointer-events: none !important;
-    width: 0 !important;
-    min-width: 0 !important;
-    max-width: 0 !important;
-    padding: 0 !important;
-    margin: 0 !important;
-    overflow: hidden !important;
-  }
-
-  // Left sidebar / Library sidebar completely hidden while app is open
-  // gives the app a clean, independent full-page appearance without layout disruption
-  .Root__nav-bar,
-  .main-yourLibraryX-entryPoints,
-  aside[aria-label*="Your Library" i],
-  aside[aria-label*="Bibliothèque" i],
-  aside[aria-label*="Bibliothek" i],
-  aside[aria-label*="Tu biblioteca" i] {
-    opacity: 0 !important;
-    visibility: hidden !important;
-    pointer-events: none !important;
-    width: 0 !important;
-    min-width: 0 !important;
-    max-width: 0 !important;
-    padding: 0 !important;
-    margin: 0 !important;
-    overflow: hidden !important;
-  }
-
   // Disable prev/next buttons while playing
   // (You need to use the in-game "next song" button, and I don't want people skipping
   // backwards and having to replay the same songs to get back to where they were)
@@ -70,21 +29,26 @@ body.name-that-tune {
     pointer-events: none;
   }
 
-  // While guessing, hide items that give away information while playing
+  // While guessing, hide items and sidebars that give away information while playing.
+  // Keep layout dimensions intact so Spotify's bottom bar and grid do not jump on reveal.
   &.name-that-tune--guessing {
     // The left side chunk with the title, artist, album art, etc.
     .main-nowPlayingBar-left,
     // Play/pause/next/previous/etc.
-    .player-controls__buttons {
+    .player-controls__buttons,
+    // Now Playing sidebar (contains album art, song title, artist, lyrics, etc.)
+    .main-nowPlayingView-mainContainer,
+    .main-nowPlayingView-headerText,
+    .main-nowPlayingView-nowPlayingWidget,
+    .main-nowPlayingView-section,
+    aside[aria-label*="Now playing" i],
+    aside[aria-label*="En cours de lecture" i],
+    aside[aria-label*="Aktueller Titel" i],
+    aside[aria-label*="Reproduciendo" i],
+    [data-testid="now-playing-widget"] {
       opacity: 0 !important;
       visibility: hidden !important;
       pointer-events: none !important;
-      width: 0 !important;
-      min-width: 0 !important;
-      max-width: 0 !important;
-      padding: 0 !important;
-      margin: 0 !important;
-      overflow: hidden !important;
     }
 
     // Disable playback bar interaction while playing

@@ -28,6 +28,14 @@ import {
 const TRACK_SUGGESTIONS_LISTBOX_ID = 'track-suggestions-listbox';
 const GUESS_INPUT_ID = 'name-that-tune-guess';
 
+const readSavedMode = (): GameMode => {
+  try {
+    return localStorage.getItem(MODE_KEY) === 'random' ? 'random' : 'intro';
+  } catch {
+    return 'intro';
+  }
+};
+
 enum GameState {
   Loading,
   Playing,
@@ -69,7 +77,7 @@ class Game extends React.Component<
     suggestions: [],
     highlightedIndex: -1,
     searchState: 'idle',
-    mode: localStorage.getItem(MODE_KEY) === 'random' ? 'random' : 'intro',
+    mode: readSavedMode(),
     snippetStart: 0,
     askingToKeepGuessing: false,
   };
@@ -77,9 +85,13 @@ class Game extends React.Component<
   URIs?: string[];
   audioManager: AudioManager;
   searchTimeout?: ReturnType<typeof setTimeout>;
+  titleTimeout?: ReturnType<typeof setTimeout>;
   searchRequest = 0;
+  roundRequest = 0;
   mounted = false;
   titleRequest = 0;
+  randomSnippetStart = 0;
+  selectedSuggestionUri?: string;
   inputRef = React.createRef<HTMLInputElement>();
   nextButtonRef = React.createRef<HTMLButtonElement>();
   keepGuessingRef = React.createRef<HTMLButtonElement>();
@@ -99,15 +111,23 @@ class Game extends React.Component<
 
   componentWillUnmount() {
     this.mounted = false;
+    this.roundRequest += 1;
     this.cancelSearch();
-    this.audioManager.stop();
+    if (
+      this.state.gameState === GameState.Loading
+      || this.state.gameState === GameState.Playing
+    ) {
+      this.audioManager.stop();
+    }
+    this.audioManager.clearWindow();
     this.releaseWindowTitle();
+    toggleIsGuessing(false);
     this.audioManager.unlisten();
     Spicetify.Player.removeEventListener('songchange', this.handleUnexpectedSongChange);
   }
 
-  getSnippetStart = (track: RoundTrack, mode = this.state.mode) => (
-    mode === 'random' ? pickSnippetStart(track.durationMs) : 0
+  getSnippetStart = (mode = this.state.mode) => (
+    mode === 'random' ? this.randomSnippetStart : 0
   );
 
   setAudioWindow = (stage: number, snippetStart = this.state.snippetStart) => {
@@ -115,7 +135,10 @@ class Game extends React.Component<
   };
 
   loadRound = async (loader: () => Promise<RoundTrack>) => {
+    const request = ++this.roundRequest;
     this.cancelSearch();
+    this.selectedSuggestionUri = undefined;
+    this.randomSnippetStart = 0;
     this.audioManager.stop();
     toggleIsGuessing(true);
 
@@ -135,25 +158,31 @@ class Game extends React.Component<
 
     try {
       const track = await loader();
-      if (!this.mounted) {
+      if (!this.mounted || request !== this.roundRequest) {
         return;
       }
 
-      const snippetStart = this.getSnippetStart(track);
+      // Compute the random offset once per track so toggling clip modes
+      // before guessing cannot be used to re-roll random clues.
+      this.randomSnippetStart = pickSnippetStart(track.durationMs);
+      const snippetStart = this.getSnippetStart();
       this.audioManager.setWindow(snippetStart, stageToTime(0));
-      void this.protectWindowTitle();
 
       this.setState({
         track,
         snippetStart,
         gameState: GameState.Playing,
-      }, () => this.inputRef.current?.focus());
+      }, () => {
+        void this.protectWindowTitle();
+        this.inputRef.current?.focus();
+      });
     } catch (error) {
-      if (!this.mounted) {
+      if (!this.mounted || request !== this.roundRequest) {
         return;
       }
 
       this.audioManager.stop();
+      this.audioManager.clearWindow();
       this.releaseWindowTitle();
       toggleIsGuessing(false);
       this.setState({
@@ -174,7 +203,9 @@ class Game extends React.Component<
     }
 
     this.cancelSearch();
+    this.selectedSuggestionUri = undefined;
     this.audioManager.stop();
+    this.audioManager.clearWindow();
     this.releaseWindowTitle();
     toggleIsGuessing(false);
     this.setState({
@@ -187,12 +218,21 @@ class Game extends React.Component<
 
   changeMode = (mode: GameMode) => {
     const { gameState, guesses, track } = this.state;
-    if (gameState !== GameState.Playing || guesses.length > 0 || !track) {
+    if (
+      gameState !== GameState.Playing
+      || guesses.length > 0
+      || !track
+      || mode === this.state.mode
+    ) {
       return;
     }
 
-    const snippetStart = this.getSnippetStart(track, mode);
-    localStorage.setItem(MODE_KEY, mode);
+    const snippetStart = this.getSnippetStart(mode);
+    try {
+      localStorage.setItem(MODE_KEY, mode);
+    } catch {
+      // Ignore storage failures in restricted environments
+    }
     this.audioManager.stop();
     this.audioManager.setWindow(snippetStart, stageToTime(0));
     this.setState({ mode, snippetStart });
@@ -201,7 +241,13 @@ class Game extends React.Component<
   playClick = () => {
     if (this.state.gameState === GameState.Playing) {
       this.audioManager.play();
-      setTimeout(this.protectWindowTitle, 0);
+      if (this.titleTimeout) {
+        clearTimeout(this.titleTimeout);
+      }
+      this.titleTimeout = setTimeout(() => {
+        this.titleTimeout = undefined;
+        void this.protectWindowTitle();
+      }, 0);
     }
   };
 
@@ -212,7 +258,11 @@ class Game extends React.Component<
    * taskbar icon). This mostly covers the paused moments between clips.
    */
   protectWindowTitle = async () => {
-    if (!Spicetify.AppTitle?.set) {
+    if (
+      !this.mounted
+      || this.state.gameState !== GameState.Playing
+      || !Spicetify.AppTitle?.set
+    ) {
       return;
     }
 
@@ -223,7 +273,11 @@ class Game extends React.Component<
     try {
       await Spicetify.AppTitle.set(this.props.t('appName'));
       // The round ended while set() was in flight, so undo it.
-      if (request !== this.titleRequest || !this.mounted) {
+      if (
+        request !== this.titleRequest
+        || !this.mounted
+        || this.state.gameState !== GameState.Playing
+      ) {
         await Spicetify.AppTitle.reset?.();
       }
     } catch (error) {
@@ -232,6 +286,10 @@ class Game extends React.Component<
   };
 
   releaseWindowTitle = () => {
+    if (this.titleTimeout) {
+      clearTimeout(this.titleTimeout);
+      this.titleTimeout = undefined;
+    }
     this.titleRequest += 1;
     Spicetify.AppTitle?.reset?.()?.catch((error) => {
       console.error('Unable to restore the app title:', error);
@@ -240,6 +298,7 @@ class Game extends React.Component<
 
   guessChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const guess = event.target.value;
+    this.selectedSuggestionUri = undefined;
     this.cancelSearch();
     const requestId = this.searchRequest;
 
@@ -291,6 +350,7 @@ class Game extends React.Component<
 
   selectSuggestion = (suggestion: TrackSuggestion) => {
     this.cancelSearch();
+    this.selectedSuggestionUri = suggestion.uri;
     this.setState({
       guess: suggestion.title,
       suggestions: [],
@@ -353,6 +413,7 @@ class Game extends React.Component<
     guesses: (string | null)[],
   ) => {
     this.cancelSearch();
+    this.selectedSuggestionUri = undefined;
     this.releaseWindowTitle();
     saveStats(won ? this.state.stage : -1);
     this.audioManager.reveal();
@@ -364,6 +425,7 @@ class Game extends React.Component<
       suggestions: [],
       highlightedIndex: -1,
       searchState: 'idle',
+      askingToKeepGuessing: false,
       gameState: won ? GameState.Won : GameState.Lost,
     }, () => this.nextButtonRef.current?.focus());
   };
@@ -374,6 +436,7 @@ class Game extends React.Component<
    */
   missAttempt = (guesses: (string | null)[]) => {
     this.cancelSearch();
+    this.selectedSuggestionUri = undefined;
     const cleared = {
       guesses,
       guess: '',
@@ -407,12 +470,16 @@ class Game extends React.Component<
   submitGuess = (event?: React.FormEvent<HTMLFormElement>) => {
     event?.preventDefault();
     const { gameState, guess, track, askingToKeepGuessing } = this.state;
-    if (gameState !== GameState.Playing || askingToKeepGuessing || !track || !guess.trim()) {
+    const trimmedGuess = guess.trim();
+    if (gameState !== GameState.Playing || askingToKeepGuessing || !track || !trimmedGuess) {
       return;
     }
 
-    const guesses = [...this.state.guesses, guess];
-    if (checkGuess(guess, track.title)) {
+    const guesses = [...this.state.guesses, trimmedGuess];
+    const matchedByUri = Boolean(
+      this.selectedSuggestionUri && this.selectedSuggestionUri === track.uri,
+    );
+    if (matchedByUri || checkGuess(trimmedGuess, track.title)) {
       this.finishRound(true, guesses);
       return;
     }
@@ -440,10 +507,16 @@ class Game extends React.Component<
   };
 
   nextSong = () => {
+    if (this.state.gameState === GameState.Loading) {
+      return;
+    }
     void this.loadRound(advanceToNextTrack);
   };
 
   retryRound = () => {
+    if (this.state.gameState === GameState.Loading) {
+      return;
+    }
     void this.loadRound(() => initialize(this.URIs));
   };
 
@@ -665,6 +738,13 @@ class Game extends React.Component<
               track={track}
               guesses={guesses}
               mode={mode}
+            />
+
+            <ProgressBar
+              currentStage={stage}
+              guesses={guesses}
+              isComplete={true}
+              won={gameWon}
             />
 
             <Button
