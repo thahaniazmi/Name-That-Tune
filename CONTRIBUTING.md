@@ -1,6 +1,6 @@
 # Contributing to Name That Tune
 
-Thank you for your interest in improving **Name That Tune**! Whether you are submitting a bug fix, introducing a feature, or translating the game into your native language, contributions are warmly welcomed.
+Thank you for your interest in improving **Name That Tune**! Whether you are submitting a bug fix or proposing a new feature, contributions are warmly welcomed.
 
 ---
 
@@ -12,40 +12,14 @@ Please be respectful, constructive, and considerate in all interactions across i
 
 ## How Can I Contribute?
 
-### 1. Translating into Your Language (i18n)
-
-We want players all around the globe to enjoy Name That Tune in their native language!
-
-#### Option A: Submit an Issue (Zero setup needed)
-1. Open the [New Translation Issue Template](https://github.com/thahaniazmi/Name-That-Tune/issues/new?labels=i18n&template=new_translation.yml).
-2. Follow the instructions to copy [`src/locales/en.json`](https://github.com/thahaniazmi/Name-That-Tune/blob/main/src/locales/en.json) and provide translated strings.
-3. We will hook up the code and release it!
-
-#### Option B: Submit a Pull Request
-1. Copy `src/locales/en.json` to `src/locales/<locale>.json`.
-   > **Note:** The `<locale>` code **must** strictly match Spotify's identifier (`Spicetify.Locale.getLocale()`), including casing and hyphens (e.g. `pt-BR`, `es-419`, `zh-CN`).
-2. Translate all strings in your new JSON file. Keep in mind plural forms (`_one`, `_other`, and where applicable `_few` or `_many` for languages like Polish or Russian).
-3. Register the locale in [`src/i18n.ts`](src/i18n.ts):
-   - Import the JSON file:
-     ```ts
-     import <locale> from './locales/<locale>.json';
-     ```
-   - Add it to the `resources` map (each locale JSON already wraps its keys under `translation`):
-     ```ts
-     '<locale>': <locale>,
-     ```
-4. Verify your changes and open a pull request.
-
----
-
-### 2. Reporting Bugs & Requesting Features
+### 1. Reporting Bugs & Requesting Features
 
 - **Found a bug?** Check [existing issues](https://github.com/thahaniazmi/Name-That-Tune/issues) first. If it hasn't been reported, submit a report using the [Bug Report Template](https://github.com/thahaniazmi/Name-That-Tune/issues/new?labels=bug&template=bug-report.yml).
 - **Have an idea?** Use the [Feature Request Template](https://github.com/thahaniazmi/Name-That-Tune/issues/new?labels=enhancement&template=feature-request.yml) to explain the concept and expected behavior.
 
 ---
 
-### 3. Developing & Submitting Code
+### 2. Developing & Submitting Code
 
 #### Prerequisites
 - **Node.js**: `>= 24` (see [`.nvmrc`](.nvmrc))

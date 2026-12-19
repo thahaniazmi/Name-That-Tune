@@ -11,14 +11,12 @@ import initI18n from '../i18n';
       Spicetify?.Platform &&
       Spicetify?.ContextMenu &&
       Spicetify?.URI &&
-      Spicetify?.Locale &&
       Spicetify?.showNotification
     )
   ) {
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
 
-  // Only after the poll above — initI18n reads Spicetify.Locale.
   initI18n();
 
   const syncBodyClasses = (pathname: string) => {

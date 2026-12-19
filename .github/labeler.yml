@@ -1,5 +1,3 @@
-i18n:
-  - "(i18n|translation|localization|localisation)"
 bug:
   - "(bug|glitch)"
 duplicate:
