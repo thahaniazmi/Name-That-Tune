@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  advanceToNextTrack,
   checkGuess,
   normalizeSavedStats,
   normalizeTitle,
@@ -58,6 +59,59 @@ describe('checkGuess', () => {
     expect(checkGuess('', 'Everyday')).toBe(false);
     expect(checkGuess('   ', 'Everyday')).toBe(false);
     expect(checkGuess('Everyday', undefined)).toBe(false);
+  });
+});
+
+describe('advanceToNextTrack', () => {
+  const item = {
+    uri: 'spotify:track:1',
+    name: 'Softcore',
+    artists: [{ name: 'The Neighbourhood' }],
+    duration: { milliseconds: 206280 },
+  };
+
+  /** A player whose next() fires a songchange for each of the given states. */
+  const createPlayerMock = (states: unknown[]) => {
+    let listener: ((event: unknown) => void) | undefined;
+    const removeEventListener = vi.fn();
+    (globalThis as { Spicetify?: unknown }).Spicetify = {
+      Player: {
+        data: undefined,
+        addEventListener: (_: string, callback: typeof listener) => {
+          listener = callback;
+        },
+        removeEventListener,
+        next: () => states.forEach((data) => listener?.({ data })),
+        pause: vi.fn(),
+        seek: vi.fn(),
+      },
+    };
+    return { removeEventListener };
+  };
+
+  afterEach(() => {
+    vi.useRealTimers();
+    delete (globalThis as { Spicetify?: unknown }).Spicetify;
+  });
+
+  it('waits past the empty songchange Spotify fires before the real one', async () => {
+    createPlayerMock([undefined, {}, { item }]);
+
+    await expect(advanceToNextTrack()).resolves.toMatchObject({
+      uri: 'spotify:track:1',
+      title: 'Softcore',
+      durationMs: 206280,
+    });
+  });
+
+  it('still fails if no song ever follows the empty songchange', async () => {
+    vi.useFakeTimers();
+    const { removeEventListener } = createPlayerMock([{}]);
+
+    const result = expect(advanceToNextTrack()).rejects.toThrow();
+    await vi.advanceTimersByTimeAsync(10_000);
+    await result;
+    expect(removeEventListener).toHaveBeenCalledTimes(1);
   });
 });
 

@@ -12,9 +12,19 @@
 //
 // Intentional divergences from upstream: no CONFIG/settings UI or playbar
 // button, artists use singles and EPs only, and the artist GraphQL queries are
-// read live from Spicetify.GraphQL.Definitions rather than pinned to hardcoded
-// sha256 hashes (upstream pins them for older Spotify versions that no longer
-// ship those definitions).
+// read live from Spicetify.GraphQL.Definitions where possible rather than always
+// pinned to hardcoded sha256 hashes.
+
+// Spotify defines this query in its lazily loaded artist page chunk
+// (xpui-routes-artist.js), so it is missing from Spicetify.GraphQL.Definitions
+// until the user has opened an artist page. Without a fallback, starting a game
+// from an artist anywhere else fails. Hash taken from Spotify 1.3.14.
+const ARTIST_DISCOGRAPHY_FALLBACK = {
+  name: 'queryArtistDiscographyAll',
+  operation: 'query',
+  sha256Hash: '5e07d323febb57b4a56a42abbf781490e58764aa45feb6e3dc0591564fc56599',
+  value: null,
+};
 
 export async function Queue(list, context = null): Promise<true | 'same-track'> {
   const playable = [...new Set(list.filter(track => track))];
@@ -154,7 +164,7 @@ async function scanForTracksFromAlbums(res, artistName) {
 async function fetchArtistTracks(uri) {
   const { queryArtistDiscographyAll, queryArtistOverview } = Spicetify.GraphQL.Definitions;
 
-  const discography = await Spicetify.GraphQL.Request(queryArtistDiscographyAll, {
+  const discography = await Spicetify.GraphQL.Request(queryArtistDiscographyAll ?? ARTIST_DISCOGRAPHY_FALLBACK, {
     uri,
     offset: 0,
     // Limit 100 since GraphQL has resource limit

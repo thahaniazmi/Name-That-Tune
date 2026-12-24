@@ -160,14 +160,16 @@ const waitForSongChange = (
     }
 
     try {
-      const playerState = (
+      const item = (
         event as Event & { data?: Spicetify.PlayerState }
-      )?.data;
-      if (playerState?.item?.uri === 'spotify:delimiter') {
+      )?.data?.item;
+      // A track change can first fire a songchange with no item, with the real
+      // one following a moment later (seen on Spotify 1.3.14). Wait for that
+      // one; the timeout covers the case where it never comes.
+      if (!item || item.uri === 'spotify:delimiter') {
         return;
       }
-      const track = snapshotTrack(playerState?.item);
-      succeed(track);
+      succeed(snapshotTrack(item));
     } catch (error) {
       fail(error);
     }
