@@ -3,10 +3,10 @@
 // To find what has been renamed, run this in devtools with a game in progress
 // and the "now playing" sidebar open. Anything reporting 0 needs a new selector:
 //
-//   ['.main-nowPlayingBar-left', '.player-controls__buttons',
+//   ['.main-nowPlayingBar-container', '.main-nowPlayingBar-volumeBar',
+//    '.main-nowPlayingBar-left', '.player-controls__buttons',
 //    '.main-nowPlayingView-mainContainer', '.main-nowPlayingView-headerText',
-//    '.main-nowPlayingView-queue',
-//    '.playback-bar', '[data-testid="control-button-skip-back"]',
+//    '.main-nowPlayingView-queue', '[data-testid="control-button-skip-back"]',
 //    '[data-testid="control-button-skip-forward"]']
 //     .forEach(s => console.log(document.querySelectorAll(s).length, s));
 
@@ -32,6 +32,20 @@ body.name-that-tune {
   // While guessing, hide items and sidebars that give away information while playing.
   // Keep layout dimensions intact so Spotify's bottom bar and grid do not jump on reveal.
   &.name-that-tune--guessing {
+    // The bottom bar gives the answer away in several places (title, lyrics,
+    // queue, full screen), and its progress shows where a random clip is. Hide
+    // all of it except the volume. This has to be visibility rather than opacity,
+    // because a child cannot opt back in to being opaque.
+    .main-nowPlayingBar-container {
+      visibility: hidden !important;
+      pointer-events: none !important;
+    }
+
+    .main-nowPlayingBar-volumeBar {
+      visibility: visible !important;
+      pointer-events: auto !important;
+    }
+
     // The left side chunk with the title, artist, album art, etc.
     .main-nowPlayingBar-left,
     // Play/pause/next/previous/etc.
@@ -41,7 +55,8 @@ body.name-that-tune {
     .main-nowPlayingView-headerText,
     .main-nowPlayingView-nowPlayingWidget,
     .main-nowPlayingView-section,
-    aside[aria-label*="Now playing" i],
+    // (The bottom bar is labelled "Now playing bar", so leave that to the rule above)
+    aside[aria-label*="Now playing" i]:not(.main-nowPlayingBar-container),
     aside[aria-label*="En cours de lecture" i],
     aside[aria-label*="Aktueller Titel" i],
     aside[aria-label*="Reproduciendo" i],
@@ -49,11 +64,6 @@ body.name-that-tune {
       opacity: 0 !important;
       visibility: hidden !important;
       pointer-events: none !important;
-    }
-
-    // Disable playback bar interaction while playing
-    .playback-bar {
-      pointer-events: none;
     }
   }
 }

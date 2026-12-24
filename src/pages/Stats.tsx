@@ -136,10 +136,11 @@ function BarChart({ labels, values, datasetLabel, formatCount }: {
   return <canvas ref={canvasRef} />;
 }
 
-class Stats extends React.Component<{ t: TFunction }> {
+class Stats extends React.Component<{ URIs?: string[]; t: TFunction }> {
   goToGame = () => {
     Spicetify.Platform.History.push({
       pathname: '/name-that-tune',
+      state: { URIs: this.props.URIs },
     });
   };
 

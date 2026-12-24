@@ -26,6 +26,64 @@ const ARTIST_DISCOGRAPHY_FALLBACK = {
   value: null,
 };
 
+// How many album or playlist requests to have in flight at once. Artists and
+// folders need one per release or playlist, which is slow one after another.
+const MAX_PARALLEL_REQUESTS = 6;
+
+/** Run a task per item, a few at a time, skipping (and logging) any that fail. */
+async function mapInParallel<T, R>(items: T[], task: (item: T) => Promise<R>): Promise<R[]> {
+  const results: R[][] = items.map(() => []);
+  let nextIndex = 0;
+
+  const worker = async () => {
+    while (nextIndex < items.length) {
+      const index = nextIndex++;
+      try {
+        results[index] = [await task(items[index])];
+      } catch (error) {
+        console.error(items[index], error);
+      }
+    }
+  };
+
+  await Promise.all(Array.from({ length: MAX_PARALLEL_REQUESTS }, worker));
+  return results.flat() as R[];
+}
+
+// Songs from the current source that have not been played yet
+const unplayedUris = new Set<string>();
+
+export const markPlayed = (uri: string) => {
+  unplayedUris.delete(uri);
+};
+
+/**
+ * Whether the next song would be one the source has not given us yet. Past the
+ * end of our list, Spotify carries on with autoplay suggestions, or with
+ * whatever was playing before the game. The latter look just like our own
+ * tracks in the queue, so check against what we actually queued.
+ */
+export const hasUnplayedNext = () => {
+  const next = Spicetify.Platform.PlayerAPI?._queue?._queue?.nextTracks?.[0];
+  return unplayedUris.has(next?.contextTrack?.uri);
+};
+
+// Taking in a new queue usually needs about 150ms
+const QUEUE_TIMEOUT_MS = 1000;
+
+/**
+ * Spotify's setQueue resolves before the new queue takes effect, and skipping in
+ * between plays a song from the old one. Wait until our first song is up next.
+ */
+async function waitForQueue(firstUri) {
+  const deadline = Date.now() + QUEUE_TIMEOUT_MS;
+  while (Date.now() < deadline) {
+    const next = Spicetify.Platform.PlayerAPI._queue._queue?.nextTracks?.[0];
+    if (next?.contextTrack?.uri === firstUri) return;
+    await new Promise(resolve => setTimeout(resolve, 10));
+  }
+}
+
 export async function Queue(list, context = null): Promise<true | 'same-track'> {
   const playable = [...new Set(list.filter(track => track))];
   const count = playable.length;
@@ -72,6 +130,11 @@ export async function Queue(list, context = null): Promise<true | 'same-track'> 
     prevTracks,
     queueRevision,
   });
+
+  unplayedUris.clear();
+  playable.forEach(uri => unplayedUris.add(uri as string));
+
+  await waitForQueue(playable[0]);
 
   if (context) {
     const sessionId = Spicetify.Platform.PlayerAPI.getState?.()?.sessionId;
@@ -137,28 +200,14 @@ async function fetchAlbumTracks(uri, includeMetadata = false) {
 }
 
 async function scanForTracksFromAlbums(res, artistName) {
-  const allTracks: unknown[] = [];
+  const albums = await mapInParallel(res, (album: { uri: string }) => fetchAlbumTracks(album.uri, true));
 
-  for (const album of res) {
-    let albumRes;
-
-    try {
-      albumRes = await fetchAlbumTracks(album.uri, true);
-    } catch (error) {
-      console.error(album, error);
-      continue;
-    }
-
-    for (const track of albumRes) {
-      // TODO: Idk what this does, hopefully this works?
-      // if (!CONFIG.artistNameMust || track.artists.items.some(artist => artist.profile.name === artistName)) {
-      if (track.artists.items.some(artist => artist.profile.name === artistName)) {
-        allTracks.push(track.uri);
-      }
-    }
-  }
-
-  return allTracks;
+  // Compilations and collaborations include songs by other people, so keep only
+  // the ones this artist is credited on
+  return albums
+    .flat()
+    .filter(track => track.artists.items.some(artist => artist.profile.name === artistName))
+    .map(track => track.uri);
 }
 
 async function fetchArtistTracks(uri) {
@@ -255,21 +304,22 @@ async function fetchFolderTracks(uri) {
   const requestFolder = searchFolder(res.items, uri);
   if (!requestFolder) throw 'Cannot find folder';
 
-  const requestPlaylists: unknown[] = [];
-  async function fetchNested(folder) {
-    if (!folder.items) return;
-
-    for (const i of folder.items) {
-      if (i.type === 'playlist') {
-        const uriObj = Spicetify.URI.fromString(i.uri);
-        requestPlaylists.push(await fetchPlaylistTracks((uriObj as { _base62Id?: string })._base62Id ?? uriObj.id));
-      } else if (i.type === 'folder') await fetchNested(i);
+  const playlistUris: string[] = [];
+  function collectPlaylists(folder) {
+    for (const i of folder.items ?? []) {
+      if (i.type === 'playlist') playlistUris.push(i.uri);
+      else if (i.type === 'folder') collectPlaylists(i);
     }
   }
 
-  await fetchNested(requestFolder);
+  collectPlaylists(requestFolder);
 
-  return requestPlaylists.flat();
+  const playlists = await mapInParallel(playlistUris, (playlistUri) => {
+    const uriObj = Spicetify.URI.fromString(playlistUri);
+    return fetchPlaylistTracks((uriObj as { _base62Id?: string })._base62Id ?? uriObj.id);
+  });
+
+  return playlists.flat();
 }
 
 async function fetchShows(uri) {
@@ -277,7 +327,7 @@ async function fetchShows(uri) {
   return res.items.filter(track => track.episodePlayState.isPlayable).map(track => track.episodeMetadata.link);
 }
 
-export async function fetchAndPlay(rawUri) {
+export async function fetchAndPlay(rawUri, signal?: AbortSignal) {
   const { Type } = Spicetify.URI;
   let list,
     context,
@@ -317,6 +367,12 @@ export async function fetchAndPlay(rawUri) {
         break;
       }
 
+      // The player left or started another round while this was loading, so do
+      // not take over whatever they are listening to now
+      if (signal?.aborted) {
+        return false;
+      }
+
       if (!list?.length) {
         Spicetify.showNotification('Nothing to play', true);
         return false;
@@ -330,8 +386,10 @@ export async function fetchAndPlay(rawUri) {
 
     return await Queue(shuffle(list), context);
   } catch (error) {
-    Spicetify.showNotification(String(error), true);
     console.error(error);
+    if (!signal?.aborted) {
+      Spicetify.showNotification(String(error), true);
+    }
     return false;
   }
 }

@@ -88,6 +88,7 @@ class Game extends React.Component<
   titleTimeout?: ReturnType<typeof setTimeout>;
   searchRequest = 0;
   roundRequest = 0;
+  roundAbort?: AbortController;
   mounted = false;
   titleRequest = 0;
   randomSnippetStart = 0;
@@ -106,12 +107,13 @@ class Game extends React.Component<
     this.mounted = true;
     this.audioManager.listen();
     Spicetify.Player.addEventListener('songchange', this.handleUnexpectedSongChange);
-    void this.loadRound(() => initialize(this.URIs));
+    void this.loadRound((signal) => initialize(this.URIs, signal));
   }
 
   componentWillUnmount() {
     this.mounted = false;
     this.roundRequest += 1;
+    this.roundAbort?.abort();
     this.cancelSearch();
     if (
       this.state.gameState === GameState.Loading
@@ -134,8 +136,11 @@ class Game extends React.Component<
     this.audioManager.setWindow(snippetStart, stageToTime(stage));
   };
 
-  loadRound = async (loader: () => Promise<RoundTrack>) => {
+  loadRound = async (loader: (signal: AbortSignal) => Promise<RoundTrack>) => {
     const request = ++this.roundRequest;
+    this.roundAbort?.abort();
+    this.roundAbort = new AbortController();
+    const { signal } = this.roundAbort;
     this.cancelSearch();
     this.selectedSuggestionUri = undefined;
     this.randomSnippetStart = 0;
@@ -157,7 +162,7 @@ class Game extends React.Component<
     });
 
     try {
-      const track = await loader();
+      const track = await loader(signal);
       if (!this.mounted || request !== this.roundRequest) {
         return;
       }
@@ -198,7 +203,10 @@ class Game extends React.Component<
       return;
     }
 
-    if (Spicetify.Player.data?.item?.uri === track.uri) {
+    // No item means Spotify is between states, not that the song changed. If it
+    // really is changing, another songchange follows with the new song.
+    const currentUri = Spicetify.Player.data?.item?.uri;
+    if (!currentUri || currentUri === track.uri) {
       return;
     }
 
@@ -510,19 +518,22 @@ class Game extends React.Component<
     if (this.state.gameState === GameState.Loading) {
       return;
     }
-    void this.loadRound(advanceToNextTrack);
+    void this.loadRound((signal) => advanceToNextTrack(this.URIs, signal));
   };
 
   retryRound = () => {
     if (this.state.gameState === GameState.Loading) {
       return;
     }
-    void this.loadRound(() => initialize(this.URIs));
+    void this.loadRound((signal) => initialize(this.URIs, signal));
   };
 
+  // Carries the source along so that coming back starts a new song from it,
+  // rather than replaying the one that was just on
   goToStats = () => {
     Spicetify.Platform.History.push({
       pathname: '/name-that-tune/stats',
+      state: { URIs: this.URIs },
     });
   };
 

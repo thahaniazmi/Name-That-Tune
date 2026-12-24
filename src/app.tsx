@@ -48,7 +48,7 @@ class App extends React.Component<Record<string, never>, { location: HistoryLoca
     const normalizedPath = location.pathname.replace(/\/+$/, '');
     // If page state set to stats, render it
     if (normalizedPath === '/name-that-tune/stats') {
-      return <Stats t={t} />;
+      return <Stats URIs={location.state?.URIs} t={t} />;
     } // Otherwise, render the main Game
     else {
       // Keyed on the history entry so that relaunching from the game page

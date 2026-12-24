@@ -1,7 +1,7 @@
 import { diceCoefficient } from 'dice-coefficient';
 import i18n from 'i18next';
 
-import { fetchAndPlay, shuffle, Queue } from './shuffle+';
+import { fetchAndPlay, hasUnplayedNext, markPlayed, shuffle, Queue } from './shuffle+';
 import { getLocalStorageDataFromKey } from './Utils';
 import { STATS_KEY } from './constants';
 import { MAX_ATTEMPTS, RoundTrack, stageToTime } from './round';
@@ -206,7 +206,7 @@ const waitForSongChange = (
   }
 });
 
-export const initialize = async (URIs?: string[]) => {
+export const initialize = async (URIs?: string[], signal?: AbortSignal) => {
   toggleIsGuessing(true);
 
   if (!URIs?.length) {
@@ -216,21 +216,29 @@ export const initialize = async (URIs?: string[]) => {
 
   const track = await waitForSongChange(async () => {
     if (URIs.length === 1) {
-      return fetchAndPlay(URIs[0]);
+      return fetchAndPlay(URIs[0], signal);
     }
 
     return Queue(shuffle(URIs), null);
   });
 
+  markPlayed(track.uri);
   pauseAndRewind();
   return track;
 };
 
-export const advanceToNextTrack = async () => {
+export const advanceToNextTrack = async (URIs?: string[], signal?: AbortSignal) => {
+  // Reshuffle the source once it runs out, rather than asking about songs that
+  // are not in it.
+  if (URIs?.length && !hasUnplayedNext()) {
+    return initialize(URIs, signal);
+  }
+
   const track = await waitForSongChange(() => {
     Spicetify.Player.next();
   });
 
+  markPlayed(track.uri);
   pauseAndRewind();
   return track;
 };

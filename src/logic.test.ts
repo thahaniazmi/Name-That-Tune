@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   advanceToNextTrack,
   checkGuess,
+  initialize,
   normalizeSavedStats,
   normalizeTitle,
   summarizeStats,
@@ -112,6 +113,64 @@ describe('advanceToNextTrack', () => {
     await vi.advanceTimersByTimeAsync(10_000);
     await result;
     expect(removeEventListener).toHaveBeenCalledTimes(1);
+  });
+
+  describe('with a source', () => {
+    const SOURCE = ['spotify:track:1', 'spotify:track:2'];
+
+    /** Start a game from SOURCE, which plays track 1 and leaves the given queue. */
+    const startGame = async (nextTracks: unknown[]) => {
+      createPlayerMock([{ item }]);
+      const queue = { nextTracks: [] as unknown[], prevTracks: [], queueRevision: 'rev-1' };
+      const setQueue = vi.fn(async (update: { nextTracks: { contextTrack: { uri: string } }[] }) => {
+        queue.nextTracks = update.nextTracks;
+      });
+      const { Spicetify } = globalThis as unknown as { Spicetify: Record<string, unknown> };
+      Spicetify.Platform = {
+        PlayerAPI: {
+          _queue: {
+            _queue: queue,
+            _client: { setQueue },
+          },
+        },
+      };
+      Spicetify.showNotification = vi.fn();
+      vi.stubGlobal('document', { body: { classList: { toggle: vi.fn() } } });
+
+      await initialize(SOURCE);
+      expect(setQueue).toHaveBeenCalledTimes(1);
+      queue.nextTracks = nextTracks;
+      return { setQueue };
+    };
+
+    const queueEntry = (uri: string, provider = 'context') => ({ contextTrack: { uri }, provider });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it('keeps going through the queue while the source has unplayed songs', async () => {
+      const { setQueue } = await startGame([queueEntry('spotify:track:2')]);
+
+      await advanceToNextTrack(SOURCE);
+      expect(setQueue).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ['autoplay suggestions come next', [queueEntry('spotify:track:9', 'autoplay')]],
+      ['songs from before the game come next', [queueEntry('spotify:track:9')]],
+      ['a song that was already played comes next', [queueEntry('spotify:track:1')]],
+      ['the queue is empty', []],
+    ])('reshuffles the source when %s', async (_, nextTracks) => {
+      const { setQueue } = await startGame(nextTracks);
+
+      await advanceToNextTrack(SOURCE);
+      expect(setQueue).toHaveBeenCalledTimes(2);
+      const queued = setQueue.mock.calls[1][0].nextTracks.map(
+        (track: { contextTrack: { uri: string } }) => track.contextTrack.uri,
+      );
+      expect(queued.sort()).toEqual(['spotify:delimiter', ...SOURCE]);
+    });
   });
 });
 

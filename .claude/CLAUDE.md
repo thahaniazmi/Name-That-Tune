@@ -121,8 +121,18 @@ for `/name-that-tune/stats`, `<Game>` otherwise. Navigation is `History.push({ p
 
 `Game` runs rounds through `GameState` (Loading → Playing → Won/Lost, or Error). A `songchange` to a
 different track mid-round is treated as outside interference and ends the round on the error card.
-Two known rough edges: if the first shuffled track is the one already playing, no `songchange` fires
-and the start times out; and Next song past the end of a source runs into unrelated tracks and errors.
+A track change can fire a `songchange` with no item first (seen on Spotify 1.3.14), so an empty event is
+always ignored in favour of the one that follows.
+
+`setQueue` resolves about 150ms before the new queue takes effect, and calling `Player.next()` in that gap
+plays a song from the old one. `Queue` therefore waits until our first song is up next before skipping.
+
+Past the end of our list, Spotify carries on with autoplay or with whatever was playing before the game,
+and the latter carry the same `context` provider as our own tracks. So `shuffle+.ts` remembers which
+queued songs are still unplayed, and Next song reshuffles the source when the next one is not among them.
+
+Each round has an `AbortSignal`, so leaving or restarting while a source is loading does not take over the
+player once it finishes. Artists and folders load six requests at a time.
 
 ### Clipping playback
 
@@ -155,9 +165,10 @@ Spotify's own internal class names (`.main-nowPlayingBar-left`, `.player-control
 are unversioned and change between Spotify releases — this is the most fragile part of the app.
 Component styling uses SCSS modules (`*.module.scss`) instead, and Spicetify CSS vars (`--spice-text`).
 
-Known gaps: the playback bar stays visible (only non-interactive), so it shows the song's length and,
-in Random spot mode, where the clip is; and Spotify's screen-reader live region announces "Now playing:
-Song by Artist" when a clip starts.
+The bottom bar is hidden with `visibility` so that the volume control inside it can opt back in. Its
+label is "Now playing bar", so label-based selectors meant for the sidebar have to exclude it.
+
+Known gap: Spotify's screen-reader live region announces "Now playing: Song by Artist" when a clip starts.
 
 The window title is covered best effort only. `Game.protectWindowTitle` sets it to the app name with
 `Spicetify.AppTitle.set()`, but that only overrides Spotify's *idle* title: while a clip plays, Spotify
